@@ -171,8 +171,41 @@ fun onGoogleSignInClicked(
                 onAuthError("Tipe kredensial Google tidak dikenali.")
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w("Auth", "Google Sign-In cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            // Credential Manager can cancel the dedicated button flow on some devices
+            // after the account chooser returns. Retry with the standard Google ID option
+            // allowing account selection, then exchange its ID token with Firebase.
+            Log.w("Auth", "Dedicated Google sign-in flow cancelled; retrying standard account selection", e)
+            try {
+                val fallbackOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(clientId)
+                    .setAutoSelectEnabled(false)
+                    .build()
+                val fallbackRequest = GetCredentialRequest.Builder()
+                    .addCredentialOption(fallbackOption)
+                    .build()
+                val fallbackCredential = credentialManager
+                    .getCredential(activity, fallbackRequest)
+                    .credential
+                if (fallbackCredential is CustomCredential &&
+                    fallbackCredential.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                ) {
+                    val token = GoogleIdTokenCredential.createFrom(fallbackCredential.data).idToken
+                    val result = Firebase.auth.signInWithCredential(
+                        GoogleAuthProvider.getCredential(token, null)
+                    ).await()
+                    if (result.user != null) {
+                        onAuthSuccess()
+                    } else {
+                        onAuthError("Google berhasil dipilih, tetapi Firebase tidak mengembalikan akun pengguna.")
+                    }
+                } else {
+                    onAuthError("Google mengembalikan jenis kredensial yang tidak didukung. Silakan coba lagi.")
+                }
+            } catch (fallbackError: Exception) {
+                Log.e("Auth", "Fallback Google account selection failed", fallbackError)
+                onAuthError(fallbackError.localizedMessage ?: "Login Google dibatalkan atau gagal. Silakan coba lagi.")
+            }
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
             onAuthError(e.localizedMessage ?: "Gagal masuk dengan Google.")
