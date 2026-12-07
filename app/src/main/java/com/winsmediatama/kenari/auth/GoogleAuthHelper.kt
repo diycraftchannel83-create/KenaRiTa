@@ -89,6 +89,20 @@ internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
     awaitClose { removeAuthStateListener(listener) }
 }
 
+private fun resolveGoogleWebClientId(context: Context): String? {
+    // The Google Services Gradle plugin generates this resource when google-services.json
+    // is present. Resolve it dynamically so builds without that local config still compile.
+    val resourceId = context.resources.getIdentifier(
+        "default_web_client_id",
+        "string",
+        context.packageName
+    )
+    if (resourceId == 0) return null
+    return runCatching { context.getString(resourceId).trim() }
+        .getOrNull()
+        ?.takeIf { it.isNotEmpty() }
+}
+
 fun attemptAutoSignIn(
     context: Context,
     credentialManager: CredentialManager,
@@ -100,9 +114,7 @@ fun attemptAutoSignIn(
         onAuthSuccess()
         return
     }
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (_: Exception) {
+    val clientId = resolveGoogleWebClientId(context) ?: run {
         onUnauthenticated()
         return
     }
@@ -138,10 +150,8 @@ fun onGoogleSignInClicked(
     scope: CoroutineScope,
     onAuthCancelled: () -> Unit = {}
 ) {
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (_: Exception) {
-        onAuthError("Konfigurasi Google Sign-In belum tersedia (default_web_client_id).")
+    val clientId = resolveGoogleWebClientId(context) ?: run {
+        onAuthError("Konfigurasi Google Sign-In belum tersedia. Pastikan google-services.json sudah dipasang.")
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
