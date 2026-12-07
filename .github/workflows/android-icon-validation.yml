@@ -26,6 +26,47 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # Restore Firebase configuration from the repository secret.
+      # The JSON is never printed to the workflow log or committed to the repository.
+      - name: Restore Firebase google-services.json
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+            if [ "$EVENT_NAME" = "pull_request" ]; then
+              echo "::warning::GOOGLE_SERVICES_JSON_BASE64 is unavailable for this pull request (for example, a fork). Firebase config restore is skipped."
+              exit 0
+            fi
+            echo "::error::Repository secret GOOGLE_SERVICES_JSON_BASE64 is missing or empty."
+            exit 1
+          fi
+
+          mkdir -p app
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
+          test -s app/google-services.json
+
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          config = json.loads(Path("app/google-services.json").read_text())
+          clients = config.get("client", [])
+          package_names = {
+              item.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              for item in clients
+          }
+          expected = "com.winsmediatama.kenari"
+          if expected not in package_names:
+              raise SystemExit(
+                  f"Firebase config does not contain Android package {expected}; "
+                  f"found: {sorted(x for x in package_names if x)}"
+              )
+          print("Firebase configuration restored and Android package validated.")
+          PY
+
       - name: Validate launcher icon resources
         shell: bash
         run: |
