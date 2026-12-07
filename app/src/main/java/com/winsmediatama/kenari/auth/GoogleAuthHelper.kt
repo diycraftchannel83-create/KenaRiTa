@@ -57,6 +57,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -172,11 +173,11 @@ fun onGoogleSignInClicked(
             } else {
                 onAuthError("Tipe kredensial Google tidak dikenali.")
             }
-        } catch (e: GetCredentialCancellationException) {
-            // Credential Manager can cancel the dedicated button flow on some devices
-            // after the account chooser returns. Retry with the standard Google ID option
-            // allowing account selection, then exchange its ID token with Firebase.
-            Log.w("Auth", "Dedicated Google sign-in flow cancelled; retrying standard account selection", e)
+        } catch (e: GetCredentialException) {
+            // The dedicated button flow may return NoCredentialException when there is no
+            // previously eligible credential. Retry with the standard Google ID option,
+            // which explicitly allows the user to choose any Google account on the device.
+            Log.w("Auth", "Dedicated Google sign-in returned no usable credential; retrying account selection", e)
             try {
                 val fallbackOption = GetGoogleIdOption.Builder()
                     .setFilterByAuthorizedAccounts(false)
