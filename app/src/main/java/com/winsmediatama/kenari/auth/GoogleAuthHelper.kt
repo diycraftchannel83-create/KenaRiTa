@@ -159,9 +159,11 @@ fun onGoogleSignInClicked(
         .addCredentialOption(signInOption)
         .build()
     scope.launch {
+        val activity = context as? Activity ?: run {
+            onAuthError("Context Activity dibutuhkan untuk Google Sign-In.")
+            return@launch
+        }
         try {
-            val activity = context as? Activity
-                ?: throw IllegalStateException("Context Activity dibutuhkan untuk Google Sign-In.")
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
