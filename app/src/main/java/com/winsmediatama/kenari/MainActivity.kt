@@ -200,10 +200,26 @@ class MainActivity : ComponentActivity() {
                     val auth = remember { Firebase.auth }
                     val currentUser by auth.authStateFlow()
                         .collectAsStateWithLifecycle(initialValue = auth.currentUser)
+                    // Keep an explicit Compose navigation state as well as Firebase's auth listener.
+                    // This guarantees the dashboard route updates immediately after Credential Manager
+                    // completes Firebase sign-in, even if the listener emission is delayed.
+                    var signedInUser by remember(auth) {
+                        mutableStateOf(auth.currentUser)
+                    }
+                    LaunchedEffect(currentUser) {
+                        signedInUser = currentUser
+                    }
 
-                    val user = currentUser
+                    val user = signedInUser
                     if (user == null) {
-                        AuthScreen(onAuthSuccess = {})
+                        AuthScreen(
+                            onAuthSuccess = {
+                                val authenticatedUser = auth.currentUser
+                                if (authenticatedUser != null) {
+                                    signedInUser = authenticatedUser
+                                }
+                            }
+                        )
                     } else {
                         val uid = user.uid
                         key(uid) {
