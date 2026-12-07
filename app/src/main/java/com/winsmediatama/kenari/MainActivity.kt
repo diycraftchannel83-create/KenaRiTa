@@ -141,6 +141,7 @@ import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.winsmediatama.kenari.auth.AuthScreen
@@ -178,6 +179,12 @@ class MainActivity : ComponentActivity() {
         loadInterstitial()
         loadAppOpenWithCooldown()
 
+        // FirebaseInitProvider initializes the default app when valid Google Services
+        // resources are packaged. Attempt explicit initialization as a safe fallback.
+        val firebaseReady = runCatching {
+            FirebaseApp.getApps(this).isNotEmpty() || FirebaseApp.initializeApp(this) != null
+        }.getOrDefault(false)
+
         setContent {
             MaterialTheme(
                 colorScheme = lightColorScheme(
@@ -187,22 +194,26 @@ class MainActivity : ComponentActivity() {
                     surface = Color.White
                 )
             ) {
-                val auth = remember { Firebase.auth }
-                val currentUser by auth.authStateFlow()
-                    .collectAsStateWithLifecycle(initialValue = auth.currentUser)
-
-                val user = currentUser
-                if (user == null) {
-                    AuthScreen(onAuthSuccess = {})
+                if (!firebaseReady) {
+                    FirebaseConfigurationMissingScreen()
                 } else {
-                    val uid = user.uid
-                    key(uid) {
-                        KenariAuthenticatedRoot(
-                            currentUserId = uid,
-                            userName = user.displayName,
-                            userEmail = user.email,
-                            onShowInterstitial = { onUserActionForInterstitial() }
-                        )
+                    val auth = remember { Firebase.auth }
+                    val currentUser by auth.authStateFlow()
+                        .collectAsStateWithLifecycle(initialValue = auth.currentUser)
+
+                    val user = currentUser
+                    if (user == null) {
+                        AuthScreen(onAuthSuccess = {})
+                    } else {
+                        val uid = user.uid
+                        key(uid) {
+                            KenariAuthenticatedRoot(
+                                currentUserId = uid,
+                                userName = user.displayName,
+                                userEmail = user.email,
+                                onShowInterstitial = { onUserActionForInterstitial() }
+                            )
+                        }
                     }
                 }
             }
@@ -1685,4 +1696,37 @@ private fun age(t: Long?): String {
     if (t == null) return "Umur belum diketahui"
     val m = ((System.currentTimeMillis() - t) / 86400000 / 30).coerceAtLeast(0)
     return if (m >= 12) "Umur ${m / 12} tahun ${m % 12} bulan" else "Umur $m bulan"
+}
+
+
+@Composable
+private fun FirebaseConfigurationMissingScreen() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Ivory)
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = Icons.Default.CloudOff,
+            contentDescription = null,
+            tint = Forest,
+            modifier = Modifier.size(52.dp)
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "Konfigurasi Firebase belum tersedia",
+            color = Forest,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Aplikasi tidak dapat mengakses login Google dan sinkronisasi cloud karena konfigurasi Firebase belum disertakan dalam build. Tambahkan file google-services.json dari proyek Firebase untuk aplikasi com.winsmediatama.kenari, lalu build ulang.",
+            color = Ink,
+            fontSize = 14.sp
+        )
+    }
 }
