@@ -1,0 +1,108 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidBird(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.ringId is string && data.ringId.size() >= 1 && data.ringId.size() <= 60 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.sex in ['Jantan', 'Betina', 'Belum diketahui'] &&
+             (!('hatchDate' in data) || data.hatchDate == null || data.hatchDate is int) &&
+             data.breed is string && data.breed.size() <= 100 &&
+             data.colorMutation is string && data.colorMutation.size() <= 100 &&
+             data.origin is string && data.origin.size() <= 150 &&
+             (!('fatherRingId' in data) || data.fatherRingId == null || (data.fatherRingId is string && data.fatherRingId.size() <= 60)) &&
+             (!('motherRingId' in data) || data.motherRingId == null || (data.motherRingId is string && data.motherRingId.size() <= 60)) &&
+             (!('photoUri' in data) || data.photoUri == null || (data.photoUri is string && data.photoUri.size() <= 500)) &&
+             (!('photoBase64' in data) || data.photoBase64 == null || (data.photoBase64 is string && data.photoBase64.size() <= 350000)) &&
+             data.notes is string && data.notes.size() <= 1000 &&
+             data.category in ['INDUKAN', 'ANAKAN'] &&
+             data.cage is string && data.cage.size() <= 100 &&
+             data.clientCreatedAt is int && data.clientCreatedAt >= 0;
+    }
+
+    function isValidBreedingAlarm(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.eggDate is int && data.eggDate > 0 &&
+             data.fatherRingId is string && data.fatherRingId.size() >= 1 && data.fatherRingId.size() <= 60 &&
+             data.motherRingId is string && data.motherRingId.size() >= 1 && data.motherRingId.size() <= 60 &&
+             data.note is string && data.note.size() <= 500 &&
+             data.clientCreatedAt is int && data.clientCreatedAt >= 0;
+    }
+
+    match /users/{userId}/birds/{birdId} {
+      allow get: if isOwner(userId) && isValidId(birdId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(birdId) &&
+                       incoming().keys().hasAll(['userId', 'ringId', 'name', 'sex', 'breed', 'colorMutation', 'origin', 'notes', 'category', 'cage', 'clientCreatedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'ringId', 'name', 'sex', 'hatchDate', 'breed', 'colorMutation', 'origin', 'fatherRingId', 'motherRingId', 'photoUri', 'photoBase64', 'notes', 'category', 'cage', 'clientCreatedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidBird(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(birdId) &&
+                       isValidBird(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['ringId', 'name', 'sex', 'hatchDate', 'breed', 'colorMutation', 'origin', 'fatherRingId', 'motherRingId', 'photoUri', 'photoBase64', 'notes', 'category', 'cage', 'clientCreatedAt', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(birdId);
+    }
+
+    match /users/{userId}/breedingAlarms/{alarmId} {
+      allow get: if isOwner(userId) && isValidId(alarmId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(alarmId) &&
+                       incoming().keys().hasAll(['userId', 'eggDate', 'fatherRingId', 'motherRingId', 'note', 'clientCreatedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'eggDate', 'fatherRingId', 'motherRingId', 'note', 'clientCreatedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidBreedingAlarm(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(alarmId) &&
+                       isValidBreedingAlarm(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['eggDate', 'fatherRingId', 'motherRingId', 'note', 'clientCreatedAt', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(alarmId);
+    }
+  }
+}

@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "Bird": {
+      "title": "Bird",
+      "description": "Canary profile stored under the authenticated breeder's collection. Clients must submit FieldValue.serverTimestamp() for createdAt and updatedAt.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching request.auth.uid"
+        },
+        "ringId": {
+          "type": "string",
+          "description": "Unique bird ring identifier (1-60 chars)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Canary name (0-100 chars)"
+        },
+        "sex": {
+          "type": "string",
+          "enum": ["Jantan", "Betina", "Belum diketahui"],
+          "description": "Canary sex"
+        },
+        "hatchDate": {
+          "type": "integer",
+          "description": "Optional hatch timestamp in epoch milliseconds"
+        },
+        "breed": {
+          "type": "string",
+          "description": "Canary breed or variety (0-100 chars)"
+        },
+        "colorMutation": {
+          "type": "string",
+          "description": "Color mutation (0-100 chars)"
+        },
+        "origin": {
+          "type": "string",
+          "description": "Breeder origin label (0-150 chars)"
+        },
+        "fatherRingId": {
+          "type": "string",
+          "description": "Optional father ring ID (0-60 chars)"
+        },
+        "motherRingId": {
+          "type": "string",
+          "description": "Optional mother ring ID (0-60 chars)"
+        },
+        "photoUri": {
+          "type": "string",
+          "description": "Optional remote HTTPS photo URL or local resource URI (0-500 chars)"
+        },
+        "photoBase64": {
+          "type": "string",
+          "description": "Optional compressed JPEG base64 thumbnail for cross-device photo sync (max 350000 chars)"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Breeder notes (0-1000 chars)"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["INDUKAN", "ANAKAN"],
+          "description": "Bird category"
+        },
+        "cage": {
+          "type": "string",
+          "description": "Cage identifier (0-100 chars)"
+        },
+        "clientCreatedAt": {
+          "type": "integer",
+          "description": "Client creation epoch milliseconds for sorting and history"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated creation timestamp via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated update timestamp via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "ringId",
+        "name",
+        "sex",
+        "breed",
+        "colorMutation",
+        "origin",
+        "notes",
+        "category",
+        "cage",
+        "clientCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BreedingAlarm": {
+      "title": "BreedingAlarm",
+      "description": "Canary egg hatch reminder schedule stored under the authenticated breeder's collection. Clients must submit FieldValue.serverTimestamp() for createdAt and updatedAt.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching request.auth.uid"
+        },
+        "eggDate": {
+          "type": "integer",
+          "description": "Egg lay date in epoch milliseconds"
+        },
+        "fatherRingId": {
+          "type": "string",
+          "description": "Father bird ring ID (1-60 chars)"
+        },
+        "motherRingId": {
+          "type": "string",
+          "description": "Mother bird ring ID (1-60 chars)"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional breeding note (0-500 chars)"
+        },
+        "clientCreatedAt": {
+          "type": "integer",
+          "description": "Client creation epoch milliseconds"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated creation timestamp via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated update timestamp via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "eggDate",
+        "fatherRingId",
+        "motherRingId",
+        "note",
+        "clientCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/birds/{birdId}": {
+      "schema": { "$ref": "#/entities/Bird" },
+      "description": "Authenticated breeder's canary profiles"
+    },
+    "/users/{userId}/breedingAlarms/{alarmId}": {
+      "schema": { "$ref": "#/entities/BreedingAlarm" },
+      "description": "Authenticated breeder's egg hatch schedules"
+    }
+  }
+}

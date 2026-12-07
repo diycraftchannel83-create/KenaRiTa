@@ -1,0 +1,6 @@
+{
+  "name": "KenariTasik",
+  "description": "Manajemen koleksi kenari, geneologi, jadwal breeding, dan audio masteran dengan sinkronisasi cloud Firebase real-time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
