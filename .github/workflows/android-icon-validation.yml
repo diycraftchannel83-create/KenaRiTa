@@ -48,6 +48,20 @@ jobs:
           grep -q '@drawable/ic_launcher_monochrome' "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
           echo "Launcher icon resources are present."
 
+      # The app build.gradle.kts explicitly points debugConfig at this file.
+      # GitHub-hosted runners do not contain the local debug.keystore.
+      - name: Generate standard Android debug keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
       - name: Build debug APK
         run: ./gradlew --no-daemon :app:assembleDebug
 
